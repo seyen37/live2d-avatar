@@ -1,0 +1,11 @@
+# 金鑰與環境
+.env
+*.key
+# 製作中間檔（大型 PSD、See-through 輸出、暫存）
+work/
+*.psd
+# 第三方授權受限素材：Coloso 講義、BOOTH 模型、Live2D 官方範例模型，一律不進 repo
+third_party_private/
+node_modules/
+dist/
+.DS_Store

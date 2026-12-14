@@ -1,4 +1,4 @@
-# 用 See-through 把母圖拆成分層 PSD（低顯存設定：NF4 量化 + group offload）。
+﻿# 用 See-through 把母圖拆成分層 PSD（低顯存設定：NF4 量化 + group offload）。
 # 執行：.\run_seethrough.ps1 -Image C:\Users\USER\Documents\Cowork\Live2D\work\master\teacher04_half_v1.png
 # 6GB 顯存若出現 CUDA out of memory，加上 -Resolution 896 再試；還不行加 -CpuOffload。
 param(
@@ -12,9 +12,9 @@ $ErrorActionPreference = "Stop"
 $Image = (Resolve-Path $Image).Path
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Set-Location $Dir
-$args = @("inference/scripts/inference_psd_quantized.py", "--srcp", $Image, "--save_to_psd",
+$pyArgs = @("inference/scripts/inference_psd_quantized.py", "--srcp", $Image, "--save_to_psd",
           "--save_dir", $OutDir, "--resolution", $Resolution, "--resolution_depth", 720)
-if ($CpuOffload) { $args += "--cpu_offload" }
+if ($CpuOffload) { $pyArgs += "--cpu_offload" }
 $t = Get-Date
 .\.venv\Scripts\python @args
 Write-Host ("完成，用時 {0:N1} 分鐘，輸出在 {1}" -f ((Get-Date) - $t).TotalMinutes, $OutDir)

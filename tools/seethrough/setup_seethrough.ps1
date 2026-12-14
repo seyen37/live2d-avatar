@@ -1,4 +1,4 @@
-# 一次性安裝 See-through（Windows + NVIDIA）。約需 30～60 分鐘、25GB 空間。
+﻿# 一次性安裝 See-through（Windows + NVIDIA）。約需 30～60 分鐘、25GB 空間。
 # 執行：.\setup_seethrough.ps1            （預設裝到 %USERPROFILE%\see-through）
 param([string]$Dir = "$env:USERPROFILE\see-through")
 $ErrorActionPreference = "Stop"

@@ -1,4 +1,4 @@
-# 檢查筆電能不能跑 See-through。執行：在 PowerShell 輸入  .\check_env.ps1
+﻿# 檢查筆電能不能跑 See-through。執行：在 PowerShell 輸入  .\check_env.ps1
 # 結果同時存成 check_env.txt，把這個檔案內容貼回對話即可（不含任何密碼或金鑰）。
 $out = @()
 $out += "== 作業系統 =="

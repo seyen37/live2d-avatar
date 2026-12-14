@@ -27,6 +27,14 @@ python -m unittest tools/test_qa_split.py
 
 本來就半透明的部件（腮紅、陰影、玻璃）在名稱加上 `_ADD`、`_MTP` 或 `_SEMI` 後綴，就不會被判內部半透明。
 
+### `tools/upscale_layers.py`：低解析度拆件放大成 4K 圖層
+See-through 只能在 1024px 左右跑。這支把拆件 PSD 每層放大到母圖解析度：看得見的部分直接取 4K 母圖像素，被擋住的補畫部分保留放大結果，外輪廓用母圖 alpha，部件間邊界銳化（柔邊層如睫毛、鏡片不銳化）。
+```bash
+python tools/upscale_layers.py work/seethrough/teacher04_half_v1_refined.psd work/master/teacher04_half_v1.png -o work/layers_4k
+python -m unittest tools/test_upscale_layers.py
+```
+輸出 `<名稱>_4k.psd`、`layers/*.png`、`preview.png` 與 `upscale_report.json`（含可見區 PSNR），接著可再跑 `qa_split.py`。
+
 ## 授權
 - 程式碼：MIT（見 [LICENSE](LICENSE)）
 - 角色圖層與模型：版權屬於 seyen37，授權條款另行標示

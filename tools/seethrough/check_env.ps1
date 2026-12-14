@@ -7,9 +7,11 @@ $out += "== 顯示卡（名稱, 顯存MB, 驅動） =="
 try { $out += (nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader) }
 catch { $out += "找不到 nvidia-smi：請先安裝 NVIDIA 驅動" }
 $out += "== CUDA（nvidia-smi 標頭） =="
-try { $out += (nvidia-smi | Select-String "CUDA Version") } catch {}
+try { $out += (nvidia-smi | Select-String "CUDA.*Version") } catch {}
 $out += "== Python =="
-try { $out += (py -3.12 --version 2>&1) } catch { $out += "沒有 Python 3.12（請從 python.org 安裝 3.12）" }
+$py = (py -0p 2>&1) -join "`r`n"
+$out += $py
+if ($py -notmatch "3\.12") { $out += "沒有 Python 3.12（See-through 要用 3.12，可與其他版本並存）" }
 $out += "== Git =="
 try { $out += (git --version) } catch { $out += "沒有 Git（請安裝 Git for Windows）" }
 $out += "== 記憶體 GB =="

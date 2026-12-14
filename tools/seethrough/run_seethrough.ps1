@@ -16,6 +16,6 @@ $pyArgs = @("inference/scripts/inference_psd_quantized.py", "--srcp", $Image, "-
           "--save_dir", $OutDir, "--resolution", $Resolution, "--resolution_depth", 720)
 if ($CpuOffload) { $pyArgs += "--cpu_offload" }
 $t = Get-Date
-.\.venv\Scripts\python @args
+.\.venv\Scripts\python @pyArgs
 Write-Host ("完成，用時 {0:N1} 分鐘，輸出在 {1}" -f ((Get-Date) - $t).TotalMinutes, $OutDir)
 Get-ChildItem $OutDir -Recurse -Include *.psd | Select-Object FullName, Length

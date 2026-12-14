@@ -15,6 +15,18 @@
 
 姊妹專案：[live2d-avatar-studio](https://github.com/seyen37/live2d-avatar-studio)，用同一套圖層做成零 SDK 的 WebGL2 網頁版。
 
+## 工具
+### `tools/qa_split.py`：拆件自動驗收
+檢查分層 PSD（或透明 PNG 資料夾）是否符合 [拆件驗收清單](docs/split-checklist.md) 中標 🤖 的項目：色彩模式與位元深度、畫布尺寸、圖層命名（英文底線、長度 ≤ 28、方位後綴統一、編號位置）、混合模式、空圖層、孤立雜點、內部半透明、半透明毛邊。輸出 `qa_report.md`、`qa_report.json` 與洋紅底的 `qa_contact_sheet.png`。
+
+```sh
+pip install -r tools/requirements.txt
+python tools/qa_split.py character.psd -o character_qa
+python -m unittest tools/test_qa_split.py
+```
+
+本來就半透明的部件（腮紅、陰影、玻璃）在名稱加上 `_ADD`、`_MTP` 或 `_SEMI` 後綴，就不會被判內部半透明。
+
 ## 授權
 - 程式碼：MIT（見 [LICENSE](LICENSE)）
 - 角色圖層與模型：版權屬於 seyen37，授權條款另行標示

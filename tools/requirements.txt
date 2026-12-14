@@ -1,0 +1,4 @@
+psd-tools>=1.9
+numpy
+opencv-python-headless
+Pillow

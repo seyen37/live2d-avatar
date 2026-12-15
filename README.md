@@ -28,11 +28,12 @@ python -m unittest tools/test_qa_split.py
 本來就半透明的部件（腮紅、陰影、玻璃）在名稱加上 `_ADD`、`_MTP` 或 `_SEMI` 後綴，就不會被判內部半透明。
 
 ### `tools/upscale_layers.py`：低解析度拆件放大成 4K 圖層
-See-through 只能在 1024px 左右跑。這支把拆件 PSD 每層放大到母圖解析度：看得見的部分直接取 4K 母圖像素，被擋住的補畫部分保留放大結果，外輪廓用母圖 alpha，部件間邊界銳化（柔邊層如睫毛、鏡片不銳化）。
+See-through 只能在 1024px 左右跑。這支把拆件 PSD 每層放大到母圖解析度：由上往下處理，看得見的部分用 4K 母圖扣掉上方圖層反推顏色（疊回去等於母圖），被擋住的補畫部分保留放大結果，外輪廓用母圖 alpha，部件間邊界銳化。See-through 輸出的正方形畫布（上下或左右留白）會自動切回內容區。
 ```bash
-python tools/upscale_layers.py work/seethrough/teacher04_half_v1_refined.psd work/master/teacher04_half_v1.png -o work/layers_4k
+python tools/upscale_layers.py work/seethrough/teacher04_half_v1_refined.psd work/master/teacher04_half_v1.png -o work/layers_4k_half --clear-below eyewear=90
 python -m unittest tools/test_upscale_layers.py
 ```
+`--clear-below eyewear=90`：See-through 常替眼鏡加一層母圖沒有的淡白鏡片，清掉後眼睛才不會起霧。
 輸出 `<名稱>_4k.psd`、`layers/*.png`、`preview.png` 與 `upscale_report.json`（含可見區 PSNR），接著可再跑 `qa_split.py`。
 
 ## 授權

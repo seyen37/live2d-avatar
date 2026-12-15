@@ -1,4 +1,4 @@
-"""upscale_layers 的合成資料測試：低解析度拆件放大後，可見區要比單純放大更接近原圖。"""
+"""upscale_layers 的合成資料測試：低解析度拆件放大後，顏色和 alpha 都要比單純放大更接近原圖。"""
 import sys
 import tempfile
 import unittest
@@ -17,7 +17,7 @@ W, H, S = 768, 1024, 4
 def make_layer(rng, mask, color, blur):
     m = cv2.GaussianBlur(mask.astype(np.uint8) * 255, (0, 0), blur)
     img = np.zeros((H, W, 4), np.uint8)
-    img[..., :3] = np.clip(np.array(color) + rng.integers(-40, 40, (H, W, 1)), 0, 255)
+    img[..., :3] = np.clip(np.array(color) + rng.integers(-12, 12, (H, W, 1)), 0, 255)
     img[..., 3] = m
     img[m == 0] = 0
     return img
@@ -31,8 +31,9 @@ class UpscaleTest(unittest.TestCase):
         hi = [("body", make_layer(rng, (abs(xx - W / 2) < 250) & (yy > 450), (40, 60, 120), 0.8)),
               ("face", make_layer(rng, ((xx - W / 2) ** 2 / 190 ** 2 + (yy - 350) ** 2 / 225 ** 2) < 1,
                                   (230, 190, 170), 0.8)),
-              ("eyelash_L", make_layer(rng, (abs(xx - W / 2 - 75) < 55) & (abs(yy - 300) < 5),
-                                       (10, 10, 10), 3))]
+              # 眼鏡框：8px 細線，低解析度下只剩 2px，單純放大會糊掉
+              ("eyewear", make_layer(rng, (abs(xx - W / 2 - 75) < 55) & (abs(yy - 300) < 4),
+                                     (10, 10, 10), 0.6))]
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             master = (U.composite([i for _, i in hi]) * 255 + 0.5).astype(np.uint8)
@@ -56,10 +57,11 @@ class UpscaleTest(unittest.TestCase):
             err_tool = abs(face[..., :3][vis] - g[..., :3][vis]).mean()
             err_naive = abs(naive[..., :3][vis] - g[..., :3][vis]).mean()
             self.assertLess(err_tool, err_naive / 5)
-            # 柔邊層不被銳化：alpha 仍有大量中間值
-            lash = np.array(Image.open(outs[2]))[..., 3]
-            self.assertGreater(((lash > 10) & (lash < 245)).sum(), (lash >= 245).sum())
-
+            # 細線（眼鏡框）alpha 要比單純放大更接近原圖
+            frame = np.array(Image.open(outs[2]))[..., 3].astype(float)
+            g_frame = hi[2][1][..., 3].astype(float)
+            n_frame = U.upscale_rgba(lo[2][1], (W, H))[..., 3] * 255
+            self.assertLess(abs(frame - g_frame).mean(), abs(n_frame - g_frame).mean() / 2)
 
 if __name__ == "__main__":
     unittest.main()

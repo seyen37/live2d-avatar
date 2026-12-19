@@ -1,0 +1,51 @@
+{
+ "note": "teacher04 講課手勢與表情差分。region＝預期會改的區域（母圖 3504×4672 座標）；EXP 用 work/face/face_refs.json 的臉框，POSE 用畫面左下（角色右手）。",
+ "keep": "Keep EVERYTHING else pixel-identical: same man, same face, same glasses, same hair, same suit, same clothing, same framing, same scale, same position, same white background, same art style and line weight.",
+ "jobs": {
+  "POSE_Point": {
+   "prompt": "Edit this image. Change ONLY the character's right arm (the arm on the LEFT side of the image): he raises his forearm in front of his chest and points his index finger diagonally up and outward, like a teacher pointing at a blackboard. The upper arm stays close to the body. The other arm stays exactly as it is.",
+   "region": [
+    0,
+    1350,
+    1150,
+    4672
+   ]
+  },
+  "POSE_Palm": {
+   "prompt": "Edit this image. Change ONLY the character's right arm (the arm on the LEFT side of the image): he bends the elbow so the forearm comes forward at waist height with the open hand palm up, like a teacher explaining something. The upper arm stays close to the body. The other arm stays exactly as it is.",
+   "region": [
+    0,
+    1350,
+    1150,
+    4672
+   ]
+  },
+  "EXP_Smile": {
+   "prompt": "Edit this image. Change ONLY the facial expression: a big happy laugh, eyes squinted into crescent shapes behind the glasses, mouth open showing the upper teeth, cheeks raised. Keep the mole, the glasses frame, hair, ears, head shape and head position unchanged.",
+   "region": [
+    1261,
+    373,
+    2242,
+    1495
+   ]
+  },
+  "EXP_Surprised": {
+   "prompt": "Edit this image. Change ONLY the facial expression: surprised, eyebrows raised high, eyes wide open behind the glasses, mouth open in a small round O shape. Keep the mole, the glasses frame, hair, ears, head shape and head position unchanged.",
+   "region": [
+    1261,
+    373,
+    2242,
+    1495
+   ]
+  },
+  "EXP_Thinking": {
+   "prompt": "Edit this image. Change ONLY the facial expression: thinking, one eyebrow lowered and the other slightly raised, eyes looking slightly up and to the side, lips pressed together and pulled to one side. Keep the mole, the glasses frame, hair, ears, head shape and head position unchanged.",
+   "region": [
+    1261,
+    373,
+    2242,
+    1495
+   ]
+  }
+ }
+}

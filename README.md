@@ -27,6 +27,27 @@ python -m unittest tools/test_qa_split.py
 
 本來就半透明的部件（腮紅、陰影、玻璃）在名稱加上 `_ADD`、`_MTP` 或 `_SEMI` 後綴，就不會被判內部半透明。
 
+加上 `--parts 部件表.md` 會再檢查**部件齊全**與**剪裁遮罩**：部件表裡表頭含「名稱」的表格列出必備部件，表頭含「被剪裁」的表格列出剪裁關係（例如虹膜剪裁在眼白裡）。缺部件、缺遮罩、被剪裁部件跑到遮罩外都會 FAIL，名稱只差大小寫會提示改名。
+
+```sh
+python tools/qa_split.py character.psd --parts docs/parts.md
+```
+
+### `tools/variants.py`：一次生多版讓人挑
+用 Nano Banana 3 對同一張母圖、同一個提示詞生 N 版（預設 4），每個工作排成一張編號總覽圖，人只要回「Smile 選 v3」。每版自動算「指定區域外跟母圖差多少」與「指定區域內改了多少」，AI 動到不該動的地方或沒照做的版本會標紅。工作檔範例：[`tools/jobs/teacher04_gesture_exp.json`](tools/jobs/teacher04_gesture_exp.json)。
+
+```sh
+GOOGLE_API_KEY=... python tools/variants.py tools/jobs/teacher04_gesture_exp.json --base master.png -o variants -n 4
+```
+
+### `tools/compare.py`：修正前後對照圖
+自動修正的工具都附一張「修正前｜修正後｜差異」三欄圖（紅＝移除、綠＝新增、黃＝變色），一眼確認有沒有改壞。`clean_specks.py --compare out.jpg` 已接上。
+
+```sh
+python tools/clean_specks.py in.png out.png --compare in_vs_out.jpg
+python -m unittest tools/test_qa_split.py tools/test_compare.py
+```
+
 ## 授權
 - 程式碼：MIT（見 [LICENSE](LICENSE)）
 - 角色圖層與模型：版權屬於 seyen37，授權條款另行標示

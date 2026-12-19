@@ -5,7 +5,11 @@
 裡標 🤖 的項目，輸出 Markdown／JSON 報告與每層的高對比預覽圖。
 
 用法：
-    python tools/qa_split.py <model.psd | png資料夾> [-o 輸出資料夾]
+    python tools/qa_split.py <model.psd | png資料夾> [-o 輸出資料夾] [--parts 部件表.md]
+
+--parts：對照部件表（Markdown）檢查「部件齊全」與「剪裁遮罩」，防止拆件或綁定時漏步驟。
+  部件表裡表頭含「名稱」的表格，每列的第一個 `反引號名稱` 算一個必備部件；
+  表頭含「被剪裁」的表格，每列寫 `被剪裁部件` 與 `遮罩部件`（例如虹膜要剪裁在眼白裡）。
 
 結束碼：0 = 全部通過（可以有 WARN），1 = 有 FAIL，2 = 輸入讀不到。
 相依：psd-tools、numpy、opencv-python-headless、Pillow
@@ -43,6 +47,8 @@ FRINGE_WIDTH_WARN = 2.5         # 半透明邊平均寬度（px）超過 → 毛
 SEMI_OK_SUFFIX = ("_ADD", "_MTP", "_SEMI")  # 本來就半透明的部件，用這些後綴豁免內部檢查
 SEMI_HINT = re.compile(r"blush|shadow|highlight|glow|cheek|tear|glass", re.I)  # 常見半透明部件：FAIL 降為 WARN
 SPECK_MAX_RATIO = 0.002         # 小於主體 0.2% 的孤立碎塊算雜點
+# §2 部件齊全／剪裁遮罩
+CLIP_MIN_INSIDE = 0.3           # 被剪裁部件至少 30% 像素落在遮罩內，否則剪裁後幾乎看不到
 
 
 @dataclass
@@ -203,7 +209,84 @@ def check_side_consistency(reports: list[LayerReport]) -> list[Issue]:
     return []
 
 
-def run(src: Path, outdir: Path) -> int:
+def check_pairs(reports: list[LayerReport]):
+    """有 _L 就該有 _R（反之亦然）。刻意只做單邊的部件（例如右手手勢）會是 WARN，確認後可忽略。"""
+    names = {r.name for r in reports}
+    swap = {"L": "R", "R": "L"}
+    for r in reports:
+        m = re.search(r"_(L|R)(?=$|_|\d)", r.name)
+        if not m:
+            continue
+        twin = r.name[:m.start(1)] + swap[m.group(1)] + r.name[m.end(1):]
+        if twin not in names:
+            r.add("WARN", "pair_missing", f"找不到對側部件 `{twin}`；若刻意只做單邊請忽略")
+
+
+def parse_parts(md_path: Path) -> tuple[list[str], list[tuple[str, str]]]:
+    """從部件表 Markdown 讀出必備部件名稱與剪裁關係。"""
+    parts, clips = [], []
+    mode = None
+    for line in md_path.read_text("utf-8").splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            mode = None
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if mode is None:
+            if any("被剪裁" in c for c in cells):
+                mode = "clip"
+            elif any("名稱" in c for c in cells):
+                mode = "parts"
+            else:
+                mode = "skip"
+            continue
+        if set("".join(cells)) <= set("-: "):
+            continue
+        ticks = re.findall(r"`([A-Za-z][A-Za-z0-9_]*)`", line)
+        if mode == "parts" and ticks:
+            parts.append(ticks[0])
+        elif mode == "clip" and len(ticks) >= 2:
+            clips.append((ticks[0], ticks[1]))
+    return list(dict.fromkeys(parts)), clips
+
+
+def check_parts(reports: list[LayerReport], parts: list[str], clips: list[tuple[str, str]]) -> tuple[list[Issue], dict]:
+    import difflib
+    pix = {r.name: r for r in reports if r.kind != "group"}
+    issues: list[Issue] = []
+    lower = {n.lower(): n for n in pix}
+    missing = [p for p in parts if p not in pix]
+    for p in missing:
+        near = lower.get(p.lower()) or next(iter(difflib.get_close_matches(p, list(pix), 1, 0.75)), None)
+        hint = f"（有名稱相近的 `{near}`，是不是要改名？）" if near else ""
+        issues.append(Issue("FAIL", "part_missing", f"部件表有 `{p}`，PSD 裡沒有{hint}"))
+    extra = [n for n, r in pix.items() if parts and n not in parts and r.kind != "special"]
+    for n in extra:
+        issues.append(Issue("WARN", "part_extra", f"`{n}` 不在部件表裡，確認是新增部件還是要刪掉"))
+
+    clip_rows = []
+    for child, mask in clips:
+        row = {"child": child, "mask": mask, "inside": None, "status": "OK"}
+        if child not in pix or mask not in pix:
+            row["status"] = "缺圖層"
+            issues.append(Issue("FAIL", "clip_missing",
+                                f"剪裁關係 `{child}` → `{mask}` 缺圖層：{[n for n in (child, mask) if n not in pix]}"))
+        else:
+            ca, ma = getattr(pix[child], "_arr", None), getattr(pix[mask], "_arr", None)
+            if isinstance(ca, np.ndarray) and isinstance(ma, np.ndarray) and ca.shape == ma.shape:
+                c = ca[..., 3] > SEMI_LO
+                inside = float((c & (ma[..., 3] > SEMI_LO)).sum()) / max(int(c.sum()), 1)
+                row["inside"] = round(inside, 3)
+                if inside < CLIP_MIN_INSIDE:
+                    row["status"] = "位置不對"
+                    issues.append(Issue("FAIL", "clip_outside",
+                                        f"`{child}` 只有 {inside:.0%} 落在遮罩 `{mask}` 裡，剪裁後幾乎看不到，檢查位置或遮罩"))
+        clip_rows.append(row)
+    summary = {"parts_total": len(parts), "missing": missing, "extra": extra, "clips": clip_rows}
+    return issues, summary
+
+
+def run(src: Path, outdir: Path, parts_md: Path | None = None) -> int:
     try:
         info, raw = load_psd(src) if src.suffix.lower() == ".psd" else load_png_dir(src)
     except Exception as e:
@@ -237,10 +320,17 @@ def run(src: Path, outdir: Path) -> int:
         if r.kind != "group" and names[r.name] > 1:
             r.add("FAIL", "name_dup", f"名稱重複 {names[r.name]} 次")
     file_issues += check_side_consistency([r for r in reports if r.kind != "group"])
+    check_pairs([r for r in reports if r.kind != "group"])
+    parts_summary = None
+    if parts_md:
+        parts, clips = parse_parts(parts_md)
+        pi, parts_summary = check_parts(reports, parts, clips)
+        parts_summary["source"] = str(parts_md)
+        file_issues += pi
 
     outdir.mkdir(parents=True, exist_ok=True)
     write_previews(reports, outdir)
-    n_fail = write_reports(info, file_issues, reports, outdir)
+    n_fail = write_reports(info, file_issues, reports, outdir, parts_summary)
     return 1 if n_fail else 0
 
 
@@ -274,7 +364,7 @@ def write_previews(reports, outdir: Path, tile=256):
     Image.fromarray(sheet).save(outdir / "qa_contact_sheet.png")
 
 
-def write_reports(info, file_issues, reports, outdir: Path) -> int:
+def write_reports(info, file_issues, reports, outdir: Path, parts_summary=None) -> int:
     all_issues = list(file_issues) + [i for r in reports for i in r.issues]
     n_fail = sum(i.level == "FAIL" for i in all_issues)
     n_warn = sum(i.level == "WARN" for i in all_issues)
@@ -283,6 +373,7 @@ def write_reports(info, file_issues, reports, outdir: Path) -> int:
         "summary": {"layers": len(reports), "fail": n_fail, "warn": n_warn,
                     "passed": n_fail == 0},
         "file_issues": [asdict(i) for i in file_issues],
+        "parts": parts_summary,
         "layers": [{k: v for k, v in asdict(r).items()} for r in reports],
     }
     (outdir / "qa_report.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), "utf-8")
@@ -293,6 +384,17 @@ def write_reports(info, file_issues, reports, outdir: Path) -> int:
              f"- 圖層：{len(reports)}｜**FAIL {n_fail}**｜WARN {n_warn}｜"
              f"結果：{'✅ 通過' if n_fail == 0 else '❌ 未通過'}", "",
              "預覽：`qa_contact_sheet.png`（洋紅底，紅框＝有 FAIL）", ""]
+    if parts_summary:
+        ps = parts_summary
+        lines += [f"## 部件齊全（對照 `{ps['source']}`）", "",
+                  f"- 部件表 {ps['parts_total']} 項｜缺 {len(ps['missing'])}｜表外 {len(ps['extra'])}", ""]
+        if ps["clips"]:
+            lines += ["### 剪裁遮罩（綁定時要在 Cubism 設定的剪裁，漏了最常見）", "",
+                      "| 被剪裁 | 遮罩 | 落在遮罩內 | 狀態 |", "|---|---|---|---|"]
+            for c in ps["clips"]:
+                pct = "—" if c["inside"] is None else f"{c['inside']:.0%}"
+                lines.append(f"| `{c['child']}` | `{c['mask']}` | {pct} | {c['status']} |")
+            lines.append("")
     if file_issues:
         lines += ["## 檔案層級", ""] + [f"- **{i.level}** `{i.code}` {i.msg}" for i in file_issues] + [""]
     bad = [r for r in reports if r.issues]
@@ -310,9 +412,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("src", type=Path, help="分層 PSD，或放透明 PNG 的資料夾")
     ap.add_argument("-o", "--out", type=Path, default=None, help="報告輸出資料夾（預設：<來源>_qa）")
+    ap.add_argument("--parts", type=Path, default=None, help="部件表 Markdown，檢查部件齊全與剪裁遮罩")
     args = ap.parse_args()
     out = args.out or args.src.with_name(args.src.stem + "_qa")
-    sys.exit(run(args.src, out))
+    sys.exit(run(args.src, out, args.parts))
 
 
 if __name__ == "__main__":
